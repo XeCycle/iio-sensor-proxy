@@ -72,6 +72,7 @@ static const SensorDriver * const drivers[] = {
 	&fake_compass,
 	&fake_light,
 	&iio_buffer_compass,
+	&iio_buffer_proximity,
 	&iio_poll_proximity,
 };
 
