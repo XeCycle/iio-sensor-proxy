@@ -67,34 +67,28 @@ process_scan (IIOSensorData data, SensorDevice *sensor_device)
 	return 1;
 }
 
-static void
-prepare_output (SensorDevice *sensor_device,
-		const char   *dev_dir_name,
-		const char   *trigger_name)
+static gboolean
+handle_update (GIOChannel* source,
+	       GIOCondition condition,
+	       SensorDevice *sensor_device)
 {
 	DrvData *drv_data = (DrvData *) sensor_device->priv;
 	g_autoptr(IIOSensorData) data = NULL;
-	g_auto(IioFd) fp = 1;
-
 	int buf_len = 127;
 
 	data = iio_sensor_data_new (drv_data->buffer_data->scan_size * buf_len);
 
-	/* Attempt to open non blocking to access dev */
-	fp = open (drv_data->dev_path, O_RDONLY | O_NONBLOCK);
-	if (fp == -1) { /* If it isn't there make the node */
-		g_warning ("Failed to open '%s' at %s : %s", sensor_device->name, drv_data->dev_path, g_strerror (errno));
-		return;
-	}
+	int fp = g_io_channel_unix_get_fd (source);
 
 	/* Actually read the data */
 	data->read_size = read (fp, data->data, buf_len * drv_data->buffer_data->scan_size);
 	if (data->read_size == -1 && errno == EAGAIN) {
 		g_debug ("No new data available on '%s'", sensor_device->name);
-		return;
+		return G_SOURCE_CONTINUE;
 	}
 
 	process_scan (*data, sensor_device);
+	return G_SOURCE_CONTINUE;
 }
 
 static char *
@@ -133,15 +127,15 @@ get_trigger_name (GUdevDevice *device)
 	return NULL;
 }
 
-static gboolean
+static void
 read_light (gpointer user_data)
 {
 	SensorDevice *sensor_device = user_data;
 	DrvData *drv_data = (DrvData *) sensor_device->priv;
 
-	prepare_output (sensor_device, drv_data->buffer_data->dev_dir_name, drv_data->buffer_data->trigger_name);
+	GIOChannel *channel = g_io_channel_new_file (drv_data->dev_path, "r", NULL);
 
-	return G_SOURCE_CONTINUE;
+	g_io_add_watch (channel, G_IO_IN, (GIOFunc) handle_update, sensor_device);
 }
 
 static gboolean
@@ -167,8 +161,7 @@ iio_buffer_light_set_polling (SensorDevice *sensor_device,
 	}
 
 	if (state) {
-		drv_data->timeout_id = g_timeout_add (700, read_light, sensor_device);
-		g_source_set_name_by_id (drv_data->timeout_id, "[iio_buffer_light_set_polling] read_light");
+		read_light (sensor_device);
 	}
 }
 
