@@ -766,8 +766,7 @@ name_acquired_handler (GDBusConnection *connection,
 
 bail:
 	data->ret = 0;
-	g_debug ("No sensors or missing kernel drivers for the sensors");
-	g_main_loop_quit (data->loop);
+	g_debug ("No sensors or missing kernel drivers for the sensors. Waiting for hotplug sensors");
 }
 
 static gboolean
@@ -1052,7 +1051,7 @@ sensor_changes (GUdevClient *client,
 		}
 
 		if (!any_sensors_left (data))
-			g_main_loop_quit (data->loop);
+			g_debug ("All sensors removed. Waiting for hotplug sensors");
 	} else if (g_strcmp0 (action, "add") == 0) {
 		for (i = 0; i < G_N_ELEMENTS(drivers); i++) {
 			SensorDriver *driver = (SensorDriver *) drivers[i];
