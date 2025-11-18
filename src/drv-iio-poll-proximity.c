@@ -42,7 +42,7 @@ poll_proximity (gpointer user_data)
 	prox = g_udev_device_get_sysfs_attr_as_int_uncached (drv_data->dev, drv_data->input_attr);
 	/* Use a margin so we don't trigger too often */
 	near_level *=  (drv_data->last_level > near_level) ? PROXIMITY_WATER_MARK_LOW : PROXIMITY_WATER_MARK_HIGH;
-	readings.is_near = (prox > near_level) ? PROXIMITY_NEAR_TRUE : PROXIMITY_NEAR_FALSE;
+	readings.is_near = ((near_level > prox) && (prox != 0)) ? PROXIMITY_NEAR_TRUE : PROXIMITY_NEAR_FALSE;
 	g_debug ("Proximity read from IIO on '%s': %d/%f, near: %d", sensor_device->name, prox, near_level, readings.is_near);
 	drv_data->last_level = prox;
 
@@ -82,8 +82,9 @@ get_proximity_channel_attr (GUdevDevice *device,
 			      const char *suffix)
 {
 	const char *channels[] = {
-		"in_proximity",
-		"in_proximity0"
+		"in_proximity1",
+		"in_proximity0",
+		"in_proximity"
 	};
 	guint i;
 
