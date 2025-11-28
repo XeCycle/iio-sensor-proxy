@@ -14,7 +14,12 @@ gboolean drv_check_udev_sensor_type (GUdevDevice *device,
 				     const gchar *name)
 {
 	g_auto (GStrv) types = NULL;
-	const gchar *attr = g_udev_device_get_property (device, "IIO_SENSOR_PROXY_TYPE");
+	const gchar *attr = NULL;
+
+	if (g_udev_device_has_property (device, "IIO_SENSOR_PROXY_TYPE_HWDB"))
+		attr = g_udev_device_get_property (device, "IIO_SENSOR_PROXY_TYPE_HWDB");
+	else
+		attr = g_udev_device_get_property (device, "IIO_SENSOR_PROXY_TYPE");
 
 	if (attr == NULL)
 		return FALSE;
