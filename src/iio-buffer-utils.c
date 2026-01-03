@@ -650,11 +650,10 @@ iio_fixup_sampling_frequency (GUdevDevice *dev)
 			continue;
 
 		sample_freq = g_udev_device_get_sysfs_attr_as_double (dev, name);
-		if (sample_freq >= IIO_MIN_SAMPLING_FREQUENCY)
-			continue; /* Continue with pre-set sample freq. */
-
-		/* Sample freq too low, set it to a supported freq close to 10Hz */
-		sample_freq = iio_round_sampling_frequency (dev, name, IIO_MIN_SAMPLING_FREQUENCY);
+		if (sample_freq < IIO_MIN_SAMPLING_FREQUENCY) {
+			/* Sample freq too low, set it to a supported freq close to 10Hz */
+			sample_freq = iio_round_sampling_frequency (dev, name, IIO_MIN_SAMPLING_FREQUENCY);
+		}
 
 		/*
 		 * Some sample_freq IIO sysfs attr only accept integers, most will
