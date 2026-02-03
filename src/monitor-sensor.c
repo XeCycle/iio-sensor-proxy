@@ -18,6 +18,10 @@ static gboolean watch_accel = FALSE;
 static gboolean watch_prox = FALSE;
 static gboolean watch_compass = FALSE;
 static gboolean watch_light = FALSE;
+static gchar *exec_script = NULL;
+
+static void
+spawn_exec_script (const gchar *kind, const gchar *value);
 
 static void
 properties_changed (GDBusProxy *proxy,
@@ -40,7 +44,9 @@ properties_changed (GDBusProxy *proxy,
 	}
 	if (g_variant_dict_contains (&dict, "AccelerometerOrientation")) {
 		v = g_dbus_proxy_get_cached_property (iio_proxy, "AccelerometerOrientation");
-		g_print ("    Accelerometer orientation changed: %s\n", g_variant_get_string (v, NULL));
+		const gchar *value = g_variant_get_string (v, NULL);
+		g_print ("    Accelerometer orientation changed: %s\n", value);
+		spawn_exec_script ("accelerometer-orientation", value);
 		g_variant_unref (v);
 	}
 	if (g_variant_dict_contains (&dict, "HasAmbientLight")) {
@@ -91,6 +97,19 @@ properties_changed (GDBusProxy *proxy,
 }
 
 static void
+spawn_exec_script (const gchar *kind, const gchar *value)
+{
+	if (exec_script) {
+		g_print ("=== about to execute (%s)\n", exec_script);
+		gchar *argv[] = { exec_script, kind, value, NULL };
+		g_spawn_async(
+			NULL, argv, NULL,
+			G_SPAWN_SEARCH_PATH|G_SPAWN_STDIN_FROM_DEV_NULL|G_SPAWN_CHILD_INHERITS_STDERR,
+			NULL, NULL, NULL, NULL);
+	}
+}
+
+static void
 print_initial_values (void)
 {
 	GVariant *v;
@@ -100,8 +119,9 @@ print_initial_values (void)
 		if (g_variant_get_boolean (v)) {
 			g_variant_unref (v);
 			v = g_dbus_proxy_get_cached_property (iio_proxy, "AccelerometerOrientation");
-			g_print ("=== Has accelerometer (orientation: %s)\n",
-				 g_variant_get_string (v, NULL));
+                        const gchar *init_value = g_variant_get_string (v, NULL);
+			g_print ("=== Has accelerometer (orientation: %s)\n", init_value);
+                        spawn_exec_script("accelerometer-orientation", init_value);
 		} else {
 			g_print ("=== No accelerometer\n");
 		}
@@ -292,6 +312,7 @@ int main (int argc, char **argv)
 		{ "proximity", 0, 0, G_OPTION_ARG_NONE, &opt_watch_prox, "Monitor proximity sensor changes", NULL },
 		{ "compass", 0, 0, G_OPTION_ARG_NONE, &opt_watch_compass, "Monitor compass changes", NULL },
 		{ "light", 0, 0, G_OPTION_ARG_NONE, &opt_watch_light, "Monitor light changes changes", NULL },
+		{ "script", 0, 0, G_OPTION_ARG_STRING, &exec_script, "Run command on changes", NULL },
 		{ NULL}
 	};
 	int ret = 0;
